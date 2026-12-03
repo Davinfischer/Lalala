@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Handschrift-Hausaufgaben</title>
+<style>
+:root{--bg:#f6f6f3;--fg:#222;--card:#fff;--ac:#2d5be3;--bd:#ddd}
+@media(prefers-color-scheme:dark){:root{--bg:#18181b;--fg:#eee;--card:#27272a;--bd:#444}}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:16px;max-width:760px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:0}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:1rem;cursor:pointer;margin:4px 4px 4px 0}
+button.s{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+#grid button{width:38px;padding:6px 0;margin:2px}#grid button.ok{background:#2e9e5b;color:#fff}#grid button.cur{outline:3px solid var(--ac)}
+#pad{background:#fff;border:1px solid var(--bd);border-radius:8px;touch-action:none;width:260px;height:260px;
+background-image:linear-gradient(transparent 69.5%,#f99 69.5%,#f99 70.5%,transparent 70.5%)}
+input,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:1rem}
+textarea{min-height:160px}canvas.page{width:100%;border:1px solid var(--bd);margin-top:8px}small{opacity:.7}
+</style></head><body>
+<h1>✍️ Hausaufgaben in meiner Handschrift</h1>
+
+<div class="card"><h2>1. Deine Handschrift einlesen</h2>
+<small>Wähle ein Zeichen und schreib es in das Feld (Finger oder Stift). Die rote Linie ist die Schreiblinie. Am besten alle Zeichen, mindestens a–z, A–Z, 0–9.</small>
+<p>Aktuell: <b id="cur" style="font-size:1.4rem"></b> <small id="cnt"></small></p>
+<canvas id="pad" width="300" height="300"></canvas><br>
+<button id="save">Speichern & weiter</button><button class="s" id="clr">Löschen</button><button class="s" id="rst">Alles zurücksetzen</button>
+<div id="grid"></div></div>
+
+<div class="card"><h2>2. Aufgabenblatt lösen lassen</h2>
+<small>Du brauchst einen eigenen Anthropic-API-Key (console.anthropic.com). Er bleibt nur in deinem Browser und geht nur an Anthropic.</small>
+<input id="key" type="password" placeholder="sk-ant-..." style="margin:8px 0">
+<input id="file" type="file" accept="image/*">
+<textarea id="task" placeholder="Optional: Aufgabe als Text oder Zusatzhinweise (z. B. 'nur Aufgabe 2 und 3')" style="min-height:70px;margin-top:8px"></textarea>
+<button id="solve">Lösen</button> <small id="st"></small></div>
+
+<div class="card"><h2>3. Lösung & Handschrift-Blatt</h2>
+<textarea id="out" placeholder="Hier erscheint die Lösung. Du kannst sie vor dem Schreiben noch ändern."></textarea>
+<button id="write">In meiner Handschrift schreiben</button>
+<div id="pages"></div></div>
+
+<script>
+const CH="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?-+=:;()/*äöüÄÖÜß%'".split("");
+const H=300,BASE=0.7;let glyphs={},imgs={},idx=0;
+try{glyphs=JSON.parse(localStorage.getItem("glyphs")||"{}");document.getElementById("key").value=localStorage.getItem("akey")||""}catch(e){}
+const $=id=>document.getElementById(id);
+const pad=$("pad"),ctx=pad.getContext("2d");
+ctx.lineWidth=7;ctx.lineCap=ctx.lineJoin="round";ctx.strokeStyle="#1a237e";
+let down=false;
+function pos(e){const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*300/r.height]}
+pad.onpointerdown=e=>{down=true;pad.setPointerCapture(e.pointerId);const[x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y+.1);ctx.stroke()};
+pad.onpointermove=e=>{if(!down)return;const[x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke()};
+pad.onpointerup=()=>down=false;
+$("clr").onclick=()=>ctx.clearRect(0,0,300,300);
+function loadImg(c){const i=new Image();i.src=glyphs[c];imgs[c]=i}
+Object.keys(glyphs).forEach(loadImg);
+function ui(){
+ $("cur").textContent=CH[idx];$("cnt").textContent=Object.keys(glyphs).length+"/"+CH.length+" gespeichert";
+ $("grid").innerHTML="";
+ CH.forEach((c,i)=>{const b=document.createElement("button");b.textContent=c;b.className=(glyphs[c]?"ok ":"")+(i==idx?"cur":"");
+  b.onclick=()=>{idx=i;ctx.clearRect(0,0,300,300);ui()};$("grid").appendChild(b)});
+}
+$("save").onclick=()=>{
+ const d=ctx.getImageData(0,0,300,300).data;let a=300,b=-1;
+ for(let y=0;y<300;y++)for(let x=0;x<300;x++)if(d[(y*300+x)*4+3]>20){if(x<a)a=x;if(x>b)b=x}
+ if(b<0){alert("Bitte erst schreiben.");return}
+ a=Math.max(0,a-4);b=Math.min(299,b+4);
+ const t=document.createElement("canvas");t.width=b-a+1;t.height=H;
+ t.getContext("2d").drawImage(pad,a,0,t.width,H,0,0,t.width,H);
+ const c=CH[idx];glyphs[c]=t.toDataURL("image/png");loadImg(c);
+ try{localStorage.setItem("glyphs",JSON.stringify(glyphs))}catch(e){alert("Speicher voll")}
+ ctx.clearRect(0,0,300,300);
+ let n=CH.findIndex((x,i)=>i>idx&&!glyphs[x]);if(n<0)n=CH.findIndex(x=>!glyphs[x]);idx=n<0?(idx+1)%CH.length:n;ui();
+};
+$("rst").onclick=()=>{if(confirm("Alle gespeicherten Zeichen löschen?")){glyphs={};imgs={};try{localStorage.removeItem("glyphs")}catch(e){}idx=0;ui()}};
+ui();
+
+// --- Aufgabe lösen ---
+function shrink(file){return new Promise(res=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1600/Math.max(i.width,i.height));
+ const c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+ res(c.toDataURL("image/jpeg",.85).split(",")[1])};i.src=URL.createObjectURL(file)})}
+$("solve").onclick=async()=>{
+ const key=$("key").value.trim(),f=$("file").files[0],txt=$("task").value.trim();
+ if(!key){alert("Bitte API-Key eintragen.");return}
+ if(!f&&!txt){alert("Bitte Foto hochladen oder Text eingeben.");return}
+ try{localStorage.setItem("akey",key)}catch(e){}
+ $("st").textContent="Löse…";
+ const content=[];
+ if(f)content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await shrink(f)}});
+ content.push({type:"text",text:"Löse die Aufgaben auf diesem Arbeitsblatt auf Deutsch. Schreibe nur reinen Text ohne Markdown, ohne Sonderzeichen wie Sternchen oder LaTeX, mit kurzem Rechenweg pro Aufgabe im Format 'Aufgabe 1: ...'. Verwende für Brüche a/b und für Mal das Zeichen *. "+txt});
+ try{
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+   body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:2000,messages:[{role:"user",content}]})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+  $("out").value=j.content.map(c=>c.text||"").join("\n");$("st").textContent="Fertig ✓";
+ }catch(e){$("st").textContent="Fehler: "+e.message}
+};
+
+// --- Handschrift rendern ---
+$("write").onclick=async()=>{
+ if(!Object.keys(glyphs).length){alert("Bitte erst Handschrift einlesen.");return}
+ await Promise.all(Object.values(imgs).map(i=>i.complete?1:new Promise(r=>i.onload=r)));
+ const W=1240,PH=1754,lh=64,ml=110,mr=90,mt=140,s=lh*1.2/H,sp=lh*.4;
+ const out=$("pages");out.innerHTML="";let c,x,y;
+ function np(){c=document.createElement("canvas");c.className="page";c.width=W;c.height=PH;const g=c.getContext("2d");
+  g.fillStyle="#fff";g.fillRect(0,0,W,PH);g.strokeStyle="#bcd3ee";g.lineWidth=2;
+  for(let l=mt;l<PH-60;l+=lh){g.beginPath();g.moveTo(0,l);g.lineTo(W,l);g.stroke()}
+  g.strokeStyle="#f3a0a0";g.beginPath();g.moveTo(ml-25,0);g.lineTo(ml-25,PH);g.stroke();
+  c.onclick=()=>{const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="hausaufgaben.png";a.click()};
+  out.appendChild(c);x=ml;y=mt}
+ const wl=w=>[...w].reduce((t,ch)=>t+(imgs[ch]?imgs[ch].width*s:lh*.5)+3,0);
+ function draw(ch){const g=c.getContext("2d"),j=1+(Math.random()-.5)*.08,dy=(Math.random()-.5)*4;
+  if(imgs[ch]){const i=imgs[ch],w=i.width*s*j,h=H*s*j;g.drawImage(i,x,y-BASE*h+dy,w,h);x+=w+3}
+  else{g.fillStyle="#1a237e";g.font=lh*.8+"px cursive";g.fillText(ch,x,y+dy);x+=lh*.5+3}}
+ np();
+ for(const para of $("out").value.split("\n")){
+  for(const w of para.split(/\s+/).filter(Boolean)){
+   if(x+wl(w)>W-mr&&x>ml){x=ml;y+=lh}
+   if(y>PH-80)np();
+   for(const ch of w)draw(ch);x+=sp}
+  x=ml;y+=lh;if(y>PH-80)np();
+ }
+ out.insertAdjacentHTML("afterbegin","<small>Tippe/klicke auf eine Seite, um sie als Bild zu speichern.</small>");
+};
+</script></body></html>
