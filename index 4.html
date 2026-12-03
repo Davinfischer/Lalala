@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6366f1">
+<title>Schriftzug – Hausaufgaben in deiner Handschrift</title>
+<style>
+:root{--bg:#f4f5fb;--fg:#1c1d2b;--card:#fff;--ac:#6366f1;--ac2:#06b6d4;--bd:#e0e2ef;--mut:#6b6e87}
+@media(prefers-color-scheme:dark){:root{--bg:#12131c;--fg:#eceefa;--card:#1d1f2e;--bd:#32344a;--mut:#9a9db8}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:auto}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+header b{font-size:1.15rem;letter-spacing:-.3px}header small{color:var(--mut);display:block;font-size:.72rem}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;gap:10px;padding:4px 16px 10px;overflow:auto}
+.view.on{display:flex}
+nav{display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:8px 0 6px;font-size:.72rem;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav button.on{color:var(--ac);font-weight:600}nav svg{width:24px;height:24px}
+button,.btn{font:inherit;cursor:pointer}
+.pri{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:600;font-size:1rem}
+.pri:disabled{opacity:.6}
+.sec{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:9px 13px;font-size:.9rem}
+.seg{display:flex;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px 4px;border-radius:9px;font-size:.88rem}
+.seg button.on{background:var(--ac);color:#fff;font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px}
+#grid{display:flex;flex-wrap:wrap;gap:5px}
+#grid button{width:38px;height:38px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:1rem}
+#grid button.ok{background:#22a45d;color:#fff;border-color:#22a45d}#grid button.cur{outline:3px solid var(--ac);outline-offset:1px}
+#hrow{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+#pad{background:#fff;border:2px solid var(--bd);border-radius:14px;touch-action:none;width:min(88vw,36dvh);height:min(88vw,36dvh);
+background-image:linear-gradient(transparent 69.3%,#fb9a9a 69.3%,#fb9a9a 70.7%,transparent 70.7%)}
+.bar{height:6px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));width:0;transition:width .3s}
+.drop{border:2px dashed var(--bd);border-radius:16px;flex:1;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mut);text-align:center;cursor:pointer;overflow:hidden;padding:8px}
+.drop.has{border-style:solid;border-color:var(--ac)}.drop img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;min-height:0}
+.drop input{display:none}
+textarea,input[type=password],input[type=email],input[type=text],select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit}
+textarea{flex:1;resize:none;min-height:80px}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:8px}
+#stage canvas{max-width:100%;max-height:100%;box-shadow:0 4px 18px #0003;border-radius:3px;cursor:pointer}
+.opts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.8rem;color:var(--mut)}
+.opts label{display:flex;align-items:center;gap:6px}.opts input[type=range]{width:90px}
+.sw{width:26px;height:26px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}.sw.on{border-color:var(--fg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mut{color:var(--mut);font-size:.82rem}
+#st.err{color:#e0453a}.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:r .7s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes r{to{transform:rotate(360deg)}}
+#strip{width:100%;max-width:420px;border:1px dashed var(--bd);border-radius:8px;background:#fffef8}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head><body>
+<div id="app">
+<header id="hd"></header>
+<main>
+<!-- Handschrift -->
+<section class="view on" id="v-hand">
+ <div class="seg" id="cats"></div>
+ <div id="hrow">
+  <div>
+   <canvas id="pad" width="300" height="300"></canvas>
+   <div class="row" style="margin-top:8px"><button class="pri" id="save">Speichern ➜</button><button class="sec" id="clr">Löschen</button></div>
+  </div>
+  <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px">
+   <div class="mut">Schreibe: <b id="cur" style="font-size:1.8rem;color:var(--fg)"></b> · Rote Linie = Schreiblinie</div>
+   <div id="grid"></div>
+   <div class="bar"><i id="prog"></i></div><div class="mut" id="cnt"></div>
+   <canvas id="strip" width="900" height="80"></canvas>
+  </div>
+ </div>
+</section>
+<!-- Aufgabe -->
+<section class="view" id="v-task">
+ <div class="seg" id="mode"><button data-m="solve" class="on">🧠 Lösen</button><button data-m="copy">📝 Abschreiben</button></div>
+ <label class="drop" id="drop"><span id="dtxt" style="font-size:2.2rem">📷</span><span id="dlbl">Foto vom Arbeitsblatt hier ablegen oder tippen</span><input id="file" type="file" accept="image/*"></label>
+ <textarea id="task" style="flex:0 0 70px" placeholder="Optional: Text eintippen oder Hinweis, z. B. „nur Aufgabe 2 und 3“"></textarea>
+ <button class="pri" id="solve">Los ✨</button><div class="mut" id="st"></div>
+</section>
+<!-- Blatt -->
+<section class="view" id="v-sheet">
+ <div class="seg" id="sv"><button data-s="text" class="on">Text</button><button data-s="prev">Vorschau</button></div>
+ <div id="s-text" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
+  <textarea id="out" placeholder="Hier erscheint die Lösung. Du kannst sie noch ändern."></textarea>
+  <button class="pri" id="write">In meiner Handschrift schreiben ✍️</button>
+ </div>
+ <div id="s-prev" style="flex:1;min-height:0;display:none;flex-direction:column;gap:8px">
+  <div id="stage"></div>
+  <div class="opts">
+   <span class="seg" id="paper" style="padding:2px"><button data-p="lined" class="on">Liniert</button><button data-p="grid">Kariert</button><button data-p="blank">Leer</button></span>
+   <span id="cols"></span>
+   <label>Größe<input type="range" id="size" min=".7" max="1.3" step=".05" value="1"></label>
+   <label>Wackeln<input type="range" id="jit" min="0" max="2" step=".1" value="1"></label>
+  </div>
+  <div class="row"><button class="sec" id="pp">◀</button><b id="pn">–</b><button class="sec" id="pnx">▶</button>
+   <span class="seg" id="fmt" style="padding:2px"><button data-f="png" class="on">Bild (PNG)</button><button data-f="pdf">PDF</button></span><span style="flex:1"></span><button class="pri" id="dl" style="padding:9px 14px">⬇ Seite</button><button class="sec" id="dla">Alle</button></div>
+ </div>
+</section>
+<!-- Einstellungen -->
+<section class="view" id="v-set">
+ <div class="card"><b>☁️ Konto</b>
+  <p class="mut" id="accmsg">Melde dich an, damit deine Handschrift für immer gespeichert bleibt und auf jedem Gerät da ist.</p>
+  <div id="accform"><div id="accin"><input id="em" type="email" placeholder="E-Mail" autocomplete="email" style="margin-bottom:8px"><input id="pw" type="password" placeholder="Passwort (mind. 6 Zeichen)" autocomplete="current-password" style="margin-bottom:8px">
+   <div class="row"><button class="pri" id="login">Anmelden</button><button class="sec" id="reg">Registrieren</button></div></div>
+   <div id="accout" style="display:none"><p>Angemeldet als <b id="accwho"></b> ✓</p><button class="sec" id="logout">Abmelden</button></div></div>
+  <div id="ghbox" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><b>🐙 Oder mit GitHub speichern</b>
+   <p class="mut">Ohne Firebase: Deine Zeichen landen als Datei in einem <u>privaten</u> GitHub-Repository von dir. Repo-Name und Token genügen, kein Server nötig.</p>
+   <div id="ghin"><input id="ghr" type="text" placeholder="deinname/schriftzug-daten" autocapitalize="off" style="margin-bottom:8px"><input id="ght" type="password" placeholder="GitHub-Token (nur dieses Repo, Contents: Read and write)" autocomplete="off" style="margin-bottom:8px"><button class="pri" id="ghgo">Verbinden</button></div>
+   <div id="ghout" style="display:none"><p>Verbunden mit <b id="ghwho"></b> ✓</p><button class="sec" id="ghoff">Trennen</button></div></div></div>
+ <div class="card"><b>KI-Zugang</b><p class="mut">Eigener Anthropic-API-Key (console.anthropic.com). Wird nur in deinem Browser gespeichert und nur an Anthropic gesendet.</p>
+  <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off" style="margin-bottom:8px">
+  <select id="model"><option value="claude-sonnet-4-6">Sonnet (schnell, gut)</option><option value="claude-opus-5-5">Opus (am genauesten)</option><option value="claude-haiku-5-5">Haiku (am günstigsten)</option></select></div>
+ <div class="card"><b>Handschrift sichern</b><p class="mut">Speichere deine Zeichen als Datei, um sie auf anderen Geräten zu laden.</p>
+  <div class="row"><button class="sec" id="exp">⬇ Exportieren</button><label class="sec btn">⬆ Importieren<input id="imp" type="file" accept=".json" hidden></label><button class="sec" id="rst" style="color:#e0453a">Alles löschen</button></div></div>
+ <p class="mut">Tipp: Lies die KI-Lösung immer durch und versteh den Rechenweg. Die KI macht Fehler.</p>
+</section>
+</main>
+<nav id="nav"></nav>
+</div>
+<script>
+/* ====== FIREBASE-EINSTELLUNGEN HIER EINTRAGEN (siehe Anleitung) ====== */
+const CONFIG={apiKey:"",authDomain:"",projectId:"",appId:""};
+/* ===================================================================== */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LOGO=`<svg viewBox="0 0 48 48" width="38" height="38"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#lg)"/><path d="M11 37h26" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".55"/><path d="M15 31l15-15 5 5-15 15-6 1z" fill="#fff"/><path d="M28 18l5 5" stroke="#6366f1" stroke-width="2"/></svg>`;
+$("#hd").innerHTML=LOGO+`<div><b>Schriftzug</b><small>Hausaufgaben in deiner Handschrift</small></div><button class="sec" id="chip" style="margin-left:auto;padding:6px 10px;font-size:.78rem">👤 Gast</button>`;
+$("#chip").onclick=()=>go("set");
+const fi=document.createElement("link");fi.rel="icon";fi.href="data:image/svg+xml,"+encodeURIComponent(LOGO);document.head.appendChild(fi);
+const IC={hand:'<path d="M4 20h16M6 16l9-9 3 3-9 9-4 1z"/>',task:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',sheet:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+const TABS=[["hand","Handschrift"],["task","Aufgabe"],["sheet","Blatt"],["set","Einstellungen"]];
+$("#nav").innerHTML=TABS.map(([k,l],i)=>`<button data-v="${k}" class="${i?'':'on'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>${l}</button>`).join("");
+function go(v){$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v==v));$$(".view").forEach(s=>s.classList.toggle("on",s.id=="v-"+v))}
+$$("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+function seg(sel,attr,fn){$$(sel+" button").forEach(b=>b.onclick=()=>{$$(sel+" button").forEach(x=>x.classList.toggle("on",x==b));fn(b.dataset[attr])})}
+
+const CATS=[["a–z","abcdefghijklmnopqrstuvwxyzäöüß"],["A–Z","ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ"],["0–9","0123456789"],["!?+",".,!?-+=:;()/*%'"]].map(([n,s])=>[n,[...s]]);
+const ALL=CATS.flatMap(c=>c[1]),H=300,BASE=.7;
+const S={g:{},img:{},t:{},c:0,i:0,color:"#1a237e",paper:"lined",size:1,jit:1,pages:[],pi:0,mode:"solve"};
+try{S.g=JSON.parse(localStorage.getItem("sz_g")||"{}");$("#key").value=localStorage.getItem("sz_key")||"";$("#model").value=localStorage.getItem("sz_model")||"claude-sonnet-4-6"}catch(e){}
+$("#key").onchange=()=>{try{localStorage.setItem("sz_key",$("#key").value.trim())}catch(e){}};
+$("#model").onchange=()=>{try{localStorage.setItem("sz_model",$("#model").value)}catch(e){}};
+function li(c){const i=new Image();i.src=S.g[c];S.img[c]=i;Object.keys(S.t).filter(k=>k[0]==c).forEach(k=>delete S.t[k])}
+Object.keys(S.g).forEach(li);
+const store=()=>{try{localStorage.setItem("sz_g",JSON.stringify(S.g))}catch(e){alert("Speicher voll")}};
+
+// Zeichenfeld
+const pad=$("#pad"),ctx=pad.getContext("2d");let down=false;
+ctx.lineWidth=7;ctx.lineCap=ctx.lineJoin="round";ctx.strokeStyle="#1a237e";
+const pos=e=>{const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*300/r.height]};
+pad.onpointerdown=e=>{down=true;pad.setPointerCapture(e.pointerId);const[x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y+.1);ctx.stroke()};
+pad.onpointermove=e=>{if(!down)return;const[x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke()};
+pad.onpointerup=pad.onpointercancel=()=>down=false;
+$("#clr").onclick=()=>ctx.clearRect(0,0,300,300);
+const cur=()=>CATS[S.c][1][S.i];
+function hui(){
+ $("#cats").innerHTML=CATS.map(([n,a],k)=>`<button class="${k==S.c?'on':''}" data-c="${k}">${n} ${a.filter(x=>S.g[x]).length}/${a.length}</button>`).join("");
+ $$("#cats button").forEach(b=>b.onclick=()=>{S.c=+b.dataset.c;S.i=0;ctx.clearRect(0,0,300,300);hui()});
+ $("#cur").textContent=cur();
+ $("#grid").innerHTML="";
+ CATS[S.c][1].forEach((c,i)=>{const b=document.createElement("button");b.textContent=c;b.className=(S.g[c]?"ok ":"")+(i==S.i?"cur":"");b.onclick=()=>{S.i=i;ctx.clearRect(0,0,300,300);hui()};$("#grid").appendChild(b)});
+ const n=ALL.filter(x=>S.g[x]).length;$("#prog").style.width=n/ALL.length*100+"%";$("#cnt").textContent=n+" von "+ALL.length+" Zeichen gespeichert";
+ drawStrip();
+}
+$("#save").onclick=()=>{
+ const d=ctx.getImageData(0,0,300,300).data;let a=300,b=-1;
+ for(let y=0;y<300;y++)for(let x=0;x<300;x++)if(d[(y*300+x)*4+3]>20){if(x<a)a=x;if(x>b)b=x}
+ if(b<0){alert("Bitte erst schreiben.");return}
+ a=Math.max(0,a-4);b=Math.min(299,b+4);
+ const t=document.createElement("canvas");t.width=b-a+1;t.height=H;t.getContext("2d").drawImage(pad,a,0,t.width,H,0,0,t.width,H);
+ const c=cur();S.g[c]=t.toDataURL("image/png");li(c);store();cloudSet(c);ctx.clearRect(0,0,300,300);
+ const arr=CATS[S.c][1];let n=arr.findIndex((x,i)=>i>S.i&&!S.g[x]);if(n<0)n=arr.findIndex(x=>!S.g[x]);
+ if(n>=0)S.i=n;else{const nc=CATS.findIndex((c2,k)=>k>S.c&&c2[1].some(x=>!S.g[x]));if(nc>=0){S.c=nc;S.i=CATS[nc][1].findIndex(x=>!S.g[x])}else S.i=(S.i+1)%arr.length}
+ hui();
+};
+
+// Rendering
+async function ready(){await Promise.all(Object.values(S.img).map(i=>i.complete?1:new Promise(r=>i.onload=r)))}
+function gl(ch,col){const k=ch+col;if(S.t[k])return S.t[k];const i=S.img[ch];if(!i||!i.width)return null;
+ const c=document.createElement("canvas");c.width=i.width;c.height=i.height;const g=c.getContext("2d");g.drawImage(i,0,0);g.globalCompositeOperation="source-in";g.fillStyle=col;g.fillRect(0,0,c.width,c.height);return S.t[k]=c}
+function build(text,o){
+ const{W,PH,lh,ml,mr,mt,paper}=o,s=lh*1.2*S.size/H,sp=lh*.4,J=S.jit,pages=[];let c,x,y;
+ const np=()=>{c=document.createElement("canvas");c.width=W;c.height=PH;const g=c.getContext("2d");g.fillStyle="#fffef8";g.fillRect(0,0,W,PH);
+  const ln=(a,b,d,e)=>{g.beginPath();g.moveTo(a,b);g.lineTo(d,e);g.stroke()};
+  if(paper=="lined"){g.strokeStyle="#bcd3ee";g.lineWidth=2;for(let l=mt;l<PH-30;l+=lh)ln(0,l,W,l);g.strokeStyle="#f3a0a0";ln(ml-25,0,ml-25,PH)}
+  if(paper=="grid"){g.strokeStyle="#cfdcf0";g.lineWidth=1.5;const q=lh/2;for(let l=mt%q;l<PH;l+=q)ln(0,l,W,l);for(let l=ml%q;l<W;l+=q)ln(l,0,l,PH)}
+  pages.push(c);x=ml;y=mt};
+ const wl=w=>[...w].reduce((t,ch)=>t+(S.img[ch]?S.img[ch].width*s:lh*.5)+2,0);
+ function put(ch,dy0){const g=c.getContext("2d"),j=1+(Math.random()-.5)*.08*J,dy=dy0+(Math.random()-.5)*3*J,r=(Math.random()-.5)*.06*J,G=gl(ch,S.color);
+  if(G){const w=G.width*s*j,h=H*s*j;g.save();g.translate(x+w/2,y+dy);g.rotate(r);g.drawImage(G,-w/2,-BASE*h,w,h);g.restore();x+=w+2}
+  else{g.fillStyle=S.color;g.font=lh*.8+"px cursive";g.fillText(ch,x,y+dy);x+=lh*.5+2}}
+ np();
+ for(const para of text.split("\n")){
+  for(const w of para.split(/\s+/).filter(Boolean)){
+   if(x+wl(w)>W-mr&&x>ml){x=ml;y+=lh}
+   if(y>PH-lh*.8)np();
+   const d0=(Math.random()-.5)*3*J;for(const ch of w)put(ch,d0);x+=sp}
+  x=ml;y+=lh;if(y>PH-lh*.8)np()}
+ return pages}
+const A4={W:1240,PH:1754,ml:110,mr:90,mt:140};
+const lhOf=()=>S.paper=="grid"?58:64;
+async function drawStrip(){await ready();const c=$("#strip"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);
+ if(!Object.keys(S.g).length){g.fillStyle="#999";g.font="22px sans-serif";g.fillText("Hier erscheint deine Schrift als Vorschau",16,48);return}
+ const p=build("Das ist meine Schrift 123",{W:900,PH:80,lh:50,ml:14,mr:10,mt:58,paper:"blank"})[0];g.drawImage(p,0,0)}
+async function render(){const t=$("#out").value;if(!t.trim()){S.pages=[];show();return}await ready();S.pages=build(t,{...A4,lh:lhOf(),paper:S.paper});S.pi=Math.min(S.pi,S.pages.length-1);show()}
+function show(){const st=$("#stage");st.innerHTML="";if(!S.pages.length){st.innerHTML='<span class="mut">Noch nichts geschrieben</span>';$("#pn").textContent="–";return}
+ const c=S.pages[S.pi];c.onclick=()=>exportPages(false);st.appendChild(c);$("#pn").textContent=(S.pi+1)+" / "+S.pages.length}
+function dl(i){const a=document.createElement("a");a.href=S.pages[i].toDataURL("image/png");a.download="hausaufgaben-"+(i+1)+".png";a.click()}
+let tm;const rr=()=>{clearTimeout(tm);tm=setTimeout(()=>{render();drawStrip()},120)};
+seg("#sv","s",v=>{$("#s-text").style.display=v=="text"?"flex":"none";$("#s-prev").style.display=v=="prev"?"flex":"none";if(v=="prev")render()});
+seg("#paper","p",v=>{S.paper=v;rr()});
+$("#cols").innerHTML=["#1a237e","#111111","#c62828","#2e7d32"].map((c,i)=>`<button class="sw ${i?'':'on'}" style="background:${c}" data-c="${c}"></button>`).join("");
+seg("#cols","c",v=>{S.color=v;rr()});
+$("#size").oninput=e=>{S.size=+e.target.value;rr()};$("#jit").oninput=e=>{S.jit=+e.target.value;rr()};
+$("#pp").onclick=()=>{if(S.pi>0){S.pi--;show()}};$("#pnx").onclick=()=>{if(S.pi<S.pages.length-1){S.pi++;show()}};
+S.fmt="png";seg("#fmt","f",v=>S.fmt=v);
+function makePDF(cv){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0,n=cv.length;
+ const add=b=>{if(typeof b=="string")b=enc.encode(b);parts.push(b);len+=b.length};
+ const obj=(id,fn)=>{offs[id]=len;add(id+" 0 obj\n");fn();add("\nendobj\n")};
+ add("%PDF-1.4\n");
+ obj(1,()=>add("<</Type/Catalog/Pages 2 0 R>>"));
+ obj(2,()=>add("<</Type/Pages/Count "+n+"/Kids["+cv.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>"));
+ cv.forEach((c,i)=>{const p=3+i*3,jb=Uint8Array.from(atob(c.toDataURL("image/jpeg",.92).split(",")[1]),x=>x.charCodeAt(0)),cs="q 595 0 0 842 0 0 cm /Im0 Do Q";
+  obj(p,()=>add("<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Im0 "+(p+2)+" 0 R>>>>/Contents "+(p+1)+" 0 R>>"));
+  obj(p+1,()=>add("<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream"));
+  obj(p+2,()=>{add("<</Type/XObject/Subtype/Image/Width "+c.width+"/Height "+c.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+jb.length+">>\nstream\n");add(jb);add("\nendstream")})});
+ const xr=len,tot=3+n*3;add("xref\n0 "+tot+"\n0000000000 65535 f \n");
+ for(let i=1;i<tot;i++)add(String(offs[i]).padStart(10,"0")+" 00000 n \n");
+ add("trailer\n<</Size "+tot+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
+ return new Blob(parts,{type:"application/pdf"})}
+function exportPages(all){
+ if(!S.pages.length)return;const l=all?S.pages:[S.pages[S.pi]];
+ if(S.fmt=="pdf"){const a=document.createElement("a");a.href=URL.createObjectURL(makePDF(l));a.download="hausaufgaben.pdf";a.click();return}
+ l.forEach((c,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="hausaufgaben-"+(all?i+1:S.pi+1)+".png";a.click()},i*400))}
+$("#dl").onclick=()=>exportPages(false);$("#dla").onclick=()=>exportPages(true);
+$("#write").onclick=async()=>{
+ if(!Object.keys(S.g).length){alert("Lies zuerst deine Handschrift ein.");go("hand");return}
+ $$("#sv button")[1].click();go("sheet")};
+
+// Aufgabe
+seg("#mode","m",v=>{S.mode=v;$("#solve").textContent=v=="solve"?"Lösen ✨":"Text übernehmen ✨"});
+const file=$("#file");
+function prev(){const f=file.files[0],d=$("#drop");if(!f)return;d.classList.add("has");d.innerHTML='<img src="'+URL.createObjectURL(f)+'"><input id="file" type="file" accept="image/*">';
+ const nf=d.querySelector("input");nf.files=file.files;nf.onchange=prev;window.fileEl=nf}
+file.onchange=()=>{window.fileEl=file;prev()};window.fileEl=file;
+const dp=$("#drop");dp.ondragover=e=>{e.preventDefault()};dp.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length){file.files=e.dataTransfer.files;prev()}};
+const shrink=f=>new Promise(res=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.85).split(",")[1])};i.src=URL.createObjectURL(f)});
+function msg(t,e){const s=$("#st");s.textContent=t;s.className="mut"+(e?" err":"");s.id="st";if(e)s.classList.add("err")}
+$("#solve").onclick=async()=>{
+ const f=window.fileEl.files[0],txt=$("#task").value.trim(),btn=$("#solve");
+ if(S.mode=="copy"&&!f){$("#out").value=txt;if(!txt){msg("Bitte Text eingeben oder Foto wählen.",1);return}go("sheet");return}
+ if(!f&&!txt){msg("Bitte Foto wählen oder Text eingeben.",1);return}
+ const key=$("#key").value.trim();if(!key){msg("Bitte zuerst in den Einstellungen deinen API-Key eintragen.",1);go("set");return}
+ btn.disabled=true;btn.innerHTML='<span class="spin"></span>Arbeite…';msg("");
+ const ct=[];if(f)ct.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await shrink(f)}});
+ const base=S.mode=="solve"?"Löse die Aufgaben auf diesem Arbeitsblatt auf Deutsch, mit kurzem Rechenweg pro Aufgabe im Format 'Aufgabe 1: ...'.":"Übertrage den gesamten Text des Blattes möglichst wortgetreu.";
+ ct.push({type:"text",text:base+" Antworte nur mit reinem Text, ohne Markdown, Sternchen-Hervorhebung oder LaTeX. Brüche als a/b, Mal als *. "+txt});
+ try{
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+   body:JSON.stringify({model:$("#model").value,max_tokens:2500,messages:[{role:"user",content:ct}]})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+  $("#out").value=j.content.map(c=>c.text||"").join("\n");go("sheet");
+ }catch(e){msg("Fehler: "+e.message,1)}
+ btn.disabled=false;btn.textContent=S.mode=="solve"?"Lösen ✨":"Text übernehmen ✨";
+};
+
+// Sicherung
+$("#exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S.g)],{type:"application/json"}));a.download="meine-handschrift.json";a.click()};
+$("#imp").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());Object.assign(S.g,j);Object.keys(j).forEach(li);store();Object.keys(j).forEach(cloudSet);hui();alert("Handschrift geladen ✓")}catch(x){alert("Datei ungültig")}};
+$("#rst").onclick=async()=>{if(confirm("Alle gespeicherten Zeichen löschen (auch in der Cloud)?")){await cloudClear();S.g={};S.img={};S.t={};store();S.c=S.i=0;hui()}};
+
+// ---- Cloud (Firebase) ----
+let DB=null,UID=null;
+const gcol=()=>DB.collection("users").doc(UID).collection("glyphs");
+function cloudSet(c){if(GH.on)return ghQueue();if(!UID||!S.g[c])return;return gcol().doc("u"+c.charCodeAt(0)).set({ch:c,png:S.g[c]}).catch(e=>alert("Cloud-Speichern fehlgeschlagen: "+e.message))}
+async function cloudClear(){if(GH.on){S.g={};try{await ghPush()}catch(e){alert(e.message)}return}if(!UID)return;try{const sn=await gcol().get(),b=DB.batch();sn.forEach(d=>b.delete(d.ref));await b.commit()}catch(e){alert("Cloud-Fehler: "+e.message)}}
+async function pull(){try{const sn=await gcol().get(),cl={};sn.forEach(d=>{const v=d.data();cl[v.ch]=v.png});
+ Object.keys(cl).forEach(c=>{S.g[c]=cl[c];li(c)});
+ for(const c of Object.keys(S.g))if(!cl[c])await cloudSet(c);
+ store();hui()}catch(e){alert("Cloud-Fehler: "+e.message)}}
+function initCloud(){
+ if(!CONFIG.apiKey||!window.firebase){$("#accform").style.display="none";$("#accmsg").textContent="Ohne Firebase kannst du unten per GitHub speichern. Sonst bleiben deine Zeichen nur in diesem Browser.";return}
+ firebase.initializeApp(CONFIG);DB=firebase.firestore();const A=firebase.auth();
+ const err=e=>$("#accmsg").textContent=({"auth/invalid-credential":"E-Mail oder Passwort falsch.","auth/wrong-password":"Falsches Passwort.","auth/email-already-in-use":"Diese E-Mail ist schon registriert.","auth/weak-password":"Passwort: mindestens 6 Zeichen.","auth/invalid-email":"Ungültige E-Mail."})[e.code]||e.message;
+ $("#login").onclick=()=>A.signInWithEmailAndPassword($("#em").value.trim(),$("#pw").value).catch(err);
+ $("#reg").onclick=()=>A.createUserWithEmailAndPassword($("#em").value.trim(),$("#pw").value).catch(err);
+ $("#logout").onclick=async()=>{await A.signOut();S.g={};S.img={};S.t={};store();S.c=S.i=0;hui()};
+ A.onAuthStateChanged(async u=>{UID=u?u.uid:null;$("#accin").style.display=u?"none":"block";$("#accout").style.display=u?"block":"none";
+  $("#chip").textContent=u?"☁️ "+u.email.split("@")[0]:"👤 Gast";
+  if(u){$("#accwho").textContent=u.email;$("#accmsg").textContent="Deine Handschrift wird automatisch gespeichert.";await pull()}
+  else $("#accmsg").textContent="Melde dich an, damit deine Handschrift für immer gespeichert bleibt und auf jedem Gerät da ist."})}
+
+// ---- GitHub-Speicher ----
+const GH={on:false,repo:"",tok:"",t:null};
+try{GH.repo=localStorage.getItem("sz_ghr")||"";GH.tok=localStorage.getItem("sz_ght")||""}catch(e){}
+const ghH=x=>({Authorization:"Bearer "+GH.tok,Accept:x||"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"});
+const ghU=()=>"https://api.github.com/repos/"+GH.repo+"/contents/handschrift.json";
+async function ghSha(){const r=await fetch(ghU(),{headers:ghH()});if(r.status==404)return null;const j=await r.json();if(!r.ok)throw new Error(j.message||r.status);return j.sha}
+async function ghLoad(){const sha=await ghSha();if(!sha)return{};const r=await fetch(ghU(),{headers:ghH("application/vnd.github.raw+json")});if(!r.ok)throw new Error("Laden fehlgeschlagen ("+r.status+")");return JSON.parse(await r.text())}
+function b64(str){const b=new TextEncoder().encode(str);let x="";for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(x)}
+async function ghPush(){const sha=await ghSha(),body={message:"Handschrift aktualisiert",content:b64(JSON.stringify(S.g))};if(sha)body.sha=sha;
+ const r=await fetch(ghU(),{method:"PUT",headers:ghH(),body:JSON.stringify(body)});if(!r.ok){const j=await r.json();throw new Error((j.message||r.status)+" – Repo-Name und Token-Rechte prüfen")}}
+function ghQueue(){clearTimeout(GH.t);GH.t=setTimeout(()=>ghPush().catch(e=>alert("GitHub-Fehler: "+e.message)),1500)}
+function ghUI(on,who){GH.on=on;$("#ghin").style.display=on?"none":"block";$("#ghout").style.display=on?"block":"none";if(on){$("#ghwho").textContent=GH.repo;$("#chip").textContent="🐙 "+who}else if(!UID)$("#chip").textContent="👤 Gast"}
+async function ghConnect(quiet){
+ GH.repo=($("#ghr").value||GH.repo).trim();GH.tok=($("#ght").value||GH.tok).trim();
+ try{const r=await fetch("https://api.github.com/user",{headers:ghH()}),u=await r.json();if(!u.login)throw new Error("Token ungültig");
+  const cl=await ghLoad();Object.keys(cl).forEach(c=>{S.g[c]=cl[c];li(c)});
+  try{localStorage.setItem("sz_ghr",GH.repo);localStorage.setItem("sz_ght",GH.tok)}catch(e){}
+  store();ghUI(true,u.login);hui();if(Object.keys(S.g).length>Object.keys(cl).length)await ghPush()
+ }catch(e){ghUI(false);if(!quiet)alert("GitHub: "+e.message)}}
+$("#ghgo").onclick=()=>ghConnect(false);
+$("#ghoff").onclick=()=>{try{localStorage.removeItem("sz_ghr");localStorage.removeItem("sz_ght")}catch(e){}GH.tok="";GH.repo="";$("#ght").value="";S.g={};S.img={};S.t={};store();S.c=S.i=0;ghUI(false);hui()};
+$("#ghr").value=GH.repo;
+hui();initCloud();if(GH.repo&&GH.tok)ghConnect(true);
+</script></body></html>
